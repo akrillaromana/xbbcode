@@ -1,10 +1,13 @@
 <?php
 
-namespace Xbbcode\Tests\Tag;
+declare(strict_types=1);
 
-use Xbbcode\Xbbcode;
+namespace akrillaromana\xbbcode\Tests\Tag;
 
-class CodeTest extends \PHPUnit\Framework\TestCase
+use akrillaromana\xbbcode\Xbbcode;
+use PHPUnit\Framework\TestCase;
+
+final class CodeTest extends TestCase
 {
     public function testTag(): void
     {
@@ -13,41 +16,41 @@ class CodeTest extends \PHPUnit\Framework\TestCase
 
         $xbbcode = new Xbbcode();
         $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        self::assertSame($result, $xbbcode->getHtml());
     }
 
     public function testTagPhp(): void
     {
         $text = 'test [php]echo "xBBCode";[/php].';
-        $result = 'test <div class="bb_code"><div class="bb_code_header"><span class="bb_code_lang">PHP</span></div><code class="bb_code"><span style="color: #b1b100;">echo</span> <span style="color: #0000ff;">&quot;xBBCode&quot;</span><span style="color: #339933;">;</span></code></div>.';
+        $result = 'test <div class="bb_code"><div class="bb_code_header"><span class="bb_code_lang">PHP</span></div><code class="bb_code"><span class="geshi-keyword">echo</span>&#160;<span class="geshi-string">&quot;xBBCode&quot;</span><span class="geshi-operator">;</span></code></div>.';
 
         $xbbcode = new Xbbcode();
         $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        self::assertSame($result, $xbbcode->getHtml());
     }
 
     public function testTagPhpKeywords(): void
     {
         $text = 'test [php]function_exists("function_exists");[/php].';
-        $result = 'test <div class="bb_code"><div class="bb_code_header"><span class="bb_code_lang">PHP</span></div><code class="bb_code"><a href="http://www.php.net/function_exists"><span style="color: #990000;">function_exists</span></a><span style="color: #009900;">&#40;</span><span style="color: #0000ff;">&quot;function_exists&quot;</span><span style="color: #009900;">&#41;</span><span style="color: #339933;">;</span></code></div>.';
+        $result = 'test <div class="bb_code"><div class="bb_code_header"><span class="bb_code_lang">PHP</span></div><code class="bb_code"><a class="geshi-keyword-link" href="https://www.php.net/function-exists" rel="noopener noreferrer"><span class="geshi-function">function_exists</span></a><span class="geshi-operator">(</span><span class="geshi-string">&quot;function_exists&quot;</span><span class="geshi-operator">)</span><span class="geshi-operator">;</span></code></div>.';
 
         $xbbcode = new Xbbcode();
         $xbbcode->setKeywordLinks(true);
         $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        self::assertSame($result, $xbbcode->getHtml());
     }
 
     public function testTagRust(): void
     {
-        $text = 'test [rust]fn main() {'."\n".
-'        println!("Hello World!");'."\n".
-'}[/rust].';
-        $result = 'test <div class="bb_code"><div class="bb_code_header"><span class="bb_code_lang">Rust</span></div><code class="bb_code"><span style="color: #708;">fn</span> main<span style="">&#40;</span><span style="">&#41;</span> <span style="">&#123;</span><br />'."\n".
-'&#160; &#160; &#160; &#160; println<span style="color: #339933;">!</span><span style="">&#40;</span><span style="color: #a11;">&quot;Hello World!&quot;</span><span style="">&#41;</span><span style="color: #339933;">;</span><br />'."\n".
-'<span style="">&#125;</span></code></div>.';
+        $text = 'test [rust]fn main() {' . "\n"
+            . '        println!("Hello World!");' . "\n"
+            . '}[/rust].';
+        $result = 'test <div class="bb_code"><div class="bb_code_header"><span class="bb_code_lang">Rust</span></div><code class="bb_code"><span class="geshi-keyword">fn</span>&#160;<span class="geshi-identifier">main</span><span class="geshi-operator">()</span>&#160;<span class="geshi-operator">{</span><br />' . "\n"
+            . '&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;<span class="geshi-identifier">println</span><span class="geshi-operator">!(</span><span class="geshi-string">&quot;Hello World!&quot;</span><span class="geshi-operator">);</span><br />' . "\n"
+            . '<span class="geshi-operator">}</span></code></div>.';
 
         $xbbcode = new Xbbcode();
         $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        self::assertSame($result, $xbbcode->getHtml());
     }
 }

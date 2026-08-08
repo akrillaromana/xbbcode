@@ -1,97 +1,66 @@
 <?php
 
-/******************************************************************************
- *                                                                            *
- *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
- *                                                                            *
- *   This program is free software; you can redistribute it and/or modify     *
- *   it under the terms of the GNU General Public License as published by     *
- *   the Free Software Foundation; either version 2 of the License, or        *
- *   (at your option) any later version.                                      *
- *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+declare(strict_types=1);
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
-/**
- * Class Rutube
- * Класс для тега [rutube].
- */
 class Rutube extends TagAbstract
 {
+    public const BEHAVIOUR = 'img';
+
     public int $width = 560;
     public int $height = 315;
-    public const BEHAVIOUR = 'img';
 
     protected function getSrc(): string
     {
-        $src = $this->attributes['src'] ?? '';
-
-        if (!$src) {
-            $src = $this->getTreeText();
+        $value = \trim((string) ($this->attributes['src'] ?? $this->getTreeText()));
+        $parsed = \parse_url($value);
+        if ($parsed === false || !isset($parsed['host'], $parsed['path'])) {
+            return '';
+        }
+        if (!$this->isAllowedHost($parsed['host'], ['rutube.ru'])) {
+            return '';
+        }
+        if (!\preg_match('~/video/([a-f0-9]{32})(?:/|$)~i', $parsed['path'], $match)) {
+            return '';
         }
 
-        // https://rutube.ru/video/e21f509b303c3672897cfcf85098ae80/ or https://rutube.ru/video/e21f509b303c3672897cfcf85098ae80/?r=wd
-        // to
-        // https://rutube.ru/play/embed/e21f509b303c3672897cfcf85098ae80/
-        $parse = \parse_url($src);
-
-        if (isset($parse['path'])) {
-            $id = \substr($parse['path'], \strlen('/video/'));
-            $id = \strtok($id, '/');
-        } else {
-            $id = '';
-        }
-
-        return $id ? '//rutube.ru/play/embed/'.\rawurlencode($id) : '';
+        return 'https://rutube.ru/play/embed/'.\strtolower($match[1]);
     }
 
     protected function getAttributes(): Attributes
     {
         $attr = new Attributes();
-
-        $attr->set('frameborder', '0');
-        $attr->set('allowfullscreen', 'allowfullscreen');
-        $attr->set('width', (string) $this->width);
-        $attr->set('height', (string) $this->height);
-        $attr->set('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture;');
+        $attr->set('frameborder', '0')
+            ->set('allowfullscreen', 'allowfullscreen')
+            ->set('loading', 'lazy')
+            ->set('referrerpolicy', 'strict-origin-when-cross-origin')
+            ->set('width', (string) \min(10000, \max(1, $this->width)))
+            ->set('height', (string) \min(10000, \max(1, $this->height)))
+            ->set('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
 
         $src = $this->getSrc();
-        if ($src) {
+        if ($src !== '') {
             $attr->set('src', $src);
         }
-
-        if (isset($this->attributes['width'])) {
-            if ($this->isValidSize($this->attributes['width'])) {
-                $attr->set('width', $this->attributes['width']);
-            }
+        if (isset($this->attributes['width']) && $this->isValidSize((string) $this->attributes['width'])) {
+            $attr->set('width', (string) $this->attributes['width']);
         }
-
-        if (isset($this->attributes['height'])) {
-            if ($this->isValidSize($this->attributes['height'])) {
-                $attr->set('height', $this->attributes['height']);
-            }
+        if (isset($this->attributes['height']) && $this->isValidSize((string) $this->attributes['height'])) {
+            $attr->set('height', (string) $this->attributes['height']);
         }
 
         return $attr;
     }
 
-    /**
-     * Return html code.
-     */
     public function __toString(): string
     {
+        if ($this->getSrc() === '') {
+            return $this->escapeHtml($this->getTreeText(), \ENT_NOQUOTES);
+        }
+
         return '<iframe '.$this->getAttributes().'></iframe>';
     }
 }

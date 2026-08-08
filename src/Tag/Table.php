@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Table
@@ -49,19 +49,19 @@ class Table extends TagAbstract
         }
 
         if (isset($this->attributes['border'])) {
-            if ($this->isValidNumber($this->attributes['border'])) {
+            if ($this->isValidIntegerRange((string) $this->attributes['border'], 0, 10000)) {
                 $attr->set('border', $this->attributes['border']);
             }
         }
 
         if (isset($this->attributes['cellspacing'])) {
-            if ($this->isValidNumber($this->attributes['cellspacing'])) {
+            if ($this->isValidIntegerRange((string) $this->attributes['cellspacing'], 0, 10000)) {
                 $attr->set('cellspacing', $this->attributes['cellspacing']);
             }
         }
 
         if (isset($this->attributes['cellpadding'])) {
-            if ($this->isValidNumber($this->attributes['cellpadding'])) {
+            if ($this->isValidIntegerRange((string) $this->attributes['cellpadding'], 0, 10000)) {
                 $attr->set('cellpadding', $this->attributes['cellpadding']);
             }
         }

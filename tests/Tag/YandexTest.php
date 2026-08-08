@@ -1,25 +1,27 @@
 <?php
 
-namespace Xbbcode\Tests\Tag;
+declare(strict_types=1);
 
-use Xbbcode\Xbbcode;
+namespace akrillaromana\xbbcode\Tests\Tag;
 
-class YandexTest extends \PHPUnit\Framework\TestCase
+use akrillaromana\xbbcode\Xbbcode;
+use PHPUnit\Framework\TestCase;
+
+final class YandexTest extends TestCase
 {
     public function testTag(): void
     {
-        $text = 'test [yandex]xBBCode[/yandex].';
-        $result = 'test <a class="bb" href="//yandex.com/yandsearch?text=xBBCode">xBBCode</a>.';
-
         $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        $xbbcode->parse('test [yandex]xBBCode[/yandex].');
+        self::assertSame(
+            'test <a class="bb" href="https://yandex.com/search/?text=xBBCode">xBBCode</a>.',
+            $xbbcode->getHtml()
+        );
 
-        $text = 'test [yandex=xBBCode]search[/yandex].';
-        $result = 'test <a class="bb" href="//yandex.com/yandsearch?text=xBBCode">search</a>.';
-
-        $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        $xbbcode->parse('test [yandex=xBBCode]search[/yandex].');
+        self::assertSame(
+            'test <a class="bb" href="https://yandex.com/search/?text=xBBCode">search</a>.',
+            $xbbcode->getHtml()
+        );
     }
 }

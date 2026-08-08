@@ -20,7 +20,7 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
 /**
  * Class P

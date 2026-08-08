@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Abbr
@@ -36,8 +36,9 @@ class Abbr extends TagAbstract
     {
         $attr = new Attributes();
 
-        if ($this->attributes['abbr']) {
-            $attr->set('title', $this->attributes['abbr']);
+        $title = (string) ($this->attributes['abbr'] ?? $this->attributes['title'] ?? '');
+        if ($title !== '') {
+            $attr->set('title', $title);
         }
 
         return $attr;

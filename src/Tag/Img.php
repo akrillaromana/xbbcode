@@ -1,32 +1,13 @@
 <?php
 
-/******************************************************************************
- *                                                                            *
- *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
- *                                                                            *
- *   This program is free software; you can redistribute it and/or modify     *
- *   it under the terms of the GNU General Public License as published by     *
- *   the Free Software Foundation; either version 2 of the License, or        *
- *   (at your option) any later version.                                      *
- *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+declare(strict_types=1);
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
- * Class Img
- * Класс для тега [img].
+ * Обработчик тега [img].
  */
 class Img extends TagAbstract
 {
@@ -34,19 +15,9 @@ class Img extends TagAbstract
 
     protected function getSrc(): string
     {
-        $href = '';
-        if (isset($this->attributes['url'])) {
-            $href = $this->attributes['url'];
-        }
-        if (!$href && isset($this->attributes['src'])) {
-            $href = $this->attributes['src'];
-        }
+        $src = (string) ($this->attributes['url'] ?? $this->attributes['src'] ?? $this->getTreeText());
 
-        if (!$href) {
-            $href = $this->getTreeText();
-        }
-
-        return $this->parseUrl($href);
+        return $this->parseUrl($src);
     }
 
     protected function getAttributes(): Attributes
@@ -54,49 +25,38 @@ class Img extends TagAbstract
         $attr = new Attributes();
 
         $src = $this->getSrc();
-        if ($src) {
+        if ($src !== '') {
             $attr->set('src', $src);
         }
 
-        $alt = '';
-        if (isset($this->attributes['alt'])) {
-            $alt = $this->attributes['alt'];
-        }
-        if (!$alt && isset($this->attributes['title'])) {
-            $alt = $this->attributes['title'];
-        }
-        $attr->set('alt', $alt); // обязательный
+        $alt = (string) ($this->attributes['alt'] ?? $this->attributes['title'] ?? '');
+        $attr->set('alt', $alt)->set('loading', 'lazy')->set('decoding', 'async');
 
         if (isset($this->attributes['title'])) {
-            $attr->set('title', $this->attributes['title']);
+            $attr->set('title', (string) $this->attributes['title']);
         }
-
-        if (isset($this->attributes['width'])) {
-            if ($this->isValidSize($this->attributes['width'])) {
-                $attr->set('width', $this->attributes['width']);
-            }
+        if (isset($this->attributes['width']) && $this->isValidSize((string) $this->attributes['width'])) {
+            $attr->set('width', (string) $this->attributes['width']);
         }
-
-        if (isset($this->attributes['height'])) {
-            if ($this->isValidSize($this->attributes['height'])) {
-                $attr->set('height', $this->attributes['height']);
-            }
+        if (isset($this->attributes['height']) && $this->isValidSize((string) $this->attributes['height'])) {
+            $attr->set('height', (string) $this->attributes['height']);
         }
-
-        if (isset($this->attributes['border'])) {
-            if ($this->isValidNumber($this->attributes['border'])) {
-                $attr->set('border', $this->attributes['border']);
-            }
+        if (
+            isset($this->attributes['border'])
+            && $this->isValidIntegerRange((string) $this->attributes['border'], 0, 10000)
+        ) {
+            $attr->set('border', (string) $this->attributes['border']);
         }
 
         return $attr;
     }
 
-    /**
-     * Return html code.
-     */
     public function __toString(): string
     {
+        if ($this->getSrc() === '') {
+            return $this->escapeHtml($this->getTreeText(), \ENT_NOQUOTES);
+        }
+
         return '<img '.$this->getAttributes().' />';
     }
 }

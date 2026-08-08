@@ -123,3 +123,79 @@ span.bb_autolink {
 caption {
     font-weight: bold;
 }
+
+/* Безопасный спойлер на нативном элементе details. */
+details.bb_spoiler {
+    border: 1px solid #d0d0d0;
+    border-radius: .3125em;
+    margin: .8em 0;
+    background-color: #f6f6f6;
+}
+summary.bb_spoiler_summary {
+    cursor: pointer;
+    padding: .4em .6em;
+    font-weight: bold;
+}
+div.bb_spoiler_body {
+    border-top: 1px solid #d0d0d0;
+    padding: .6em;
+}
+.bb_spoiler_hide {
+    display: none;
+}
+details.bb_spoiler[open] .bb_spoiler_show {
+    display: none;
+}
+details.bb_spoiler[open] .bb_spoiler_hide {
+    display: inline;
+}
+
+/* Классы безопасной подсветки akrillaromana/geshi. */
+.geshi-keyword {
+    color: #7a3e00;
+    font-weight: bold;
+}
+.geshi-function {
+    color: #8b0000;
+}
+.geshi-string {
+    color: #003f9e;
+}
+.geshi-comment {
+    color: #667085;
+    font-style: italic;
+}
+.geshi-number {
+    color: #7a1fa2;
+}
+.geshi-variable {
+    color: #004d80;
+}
+.geshi-operator {
+    color: #3c4043;
+}
+.geshi-identifier {
+    color: #202124;
+}
+.geshi-keyword-link {
+    color: inherit;
+    text-decoration: none;
+}
+.geshi-keyword-link:hover,
+.geshi-keyword-link:focus {
+    text-decoration: underline;
+}
+.geshi-line {
+    display: block;
+}
+.geshi-line-number {
+    display: inline-block;
+    min-width: 3.5em;
+    padding-right: .75em;
+    color: #667085;
+    text-align: right;
+    user-select: none;
+}
+.geshi-line-highlight {
+    background: rgba(255, 230, 128, .35);
+}

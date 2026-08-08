@@ -1,47 +1,32 @@
 <?php
 
-/******************************************************************************
- *                                                                            *
- *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
- *                                                                            *
- *   This program is free software; you can redistribute it and/or modify     *
- *   it under the terms of the GNU General Public License as published by     *
- *   the Free Software Foundation; either version 2 of the License, or        *
- *   (at your option) any later version.                                      *
- *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+declare(strict_types=1);
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
 /**
- * Class Email
- * Класс для тега [email].
+ * Обработчик тега [email].
  */
 class Email extends A
 {
     protected function getHref(): string
     {
-        $href = '';
-        if (isset($this->attributes['email'])) {
-            $href = $this->attributes['email'];
+        $address = '';
+        foreach (['email', 'mail'] as $attributeName) {
+            $candidate = \trim((string) ($this->attributes[$attributeName] ?? ''));
+            if ($candidate !== '') {
+                $address = $candidate;
+                break;
+            }
         }
-        if (!$href && isset($this->attributes['mail'])) {
-            $href = $this->attributes['mail'];
+        if ($address === '') {
+            $address = \trim($this->getTreeText());
         }
 
-        if (!$href) {
-            $href = $this->getTreeText();
+        if (!\filter_var($address, \FILTER_VALIDATE_EMAIL)) {
+            return '';
         }
 
-        return 'mailto:'.$href;
+        return 'mailto:'.$address;
     }
 }

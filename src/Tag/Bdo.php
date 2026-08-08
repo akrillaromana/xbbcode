@@ -1,33 +1,11 @@
 <?php
 
-/******************************************************************************
- *                                                                            *
- *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
- *                                                                            *
- *   This program is free software; you can redistribute it and/or modify     *
- *   it under the terms of the GNU General Public License as published by     *
- *   the Free Software Foundation; either version 2 of the License, or        *
- *   (at your option) any later version.                                      *
- *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+declare(strict_types=1);
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
-/**
- * Class Bdo
- * Класс для тега [bdo].
- */
 class Bdo extends TagAbstract
 {
     public const BEHAVIOUR = 'span';
@@ -35,34 +13,24 @@ class Bdo extends TagAbstract
     protected function getAttributes(): Attributes
     {
         $attr = new Attributes();
-
-        $dir = '';
-        switch (\strtolower($this->attributes['bdo'])) {
-            case 'ltr':
-                $dir = 'ltr';
-                break;
-            case 'rtl':
-                $dir = 'rtl';
-                break;
-        }
-        if ($dir) {
-            $attr->set('dir', $dir);
+        $direction = \strtolower((string) ($this->attributes['bdo'] ?? $this->attributes['dir'] ?? ''));
+        if (\in_array($direction, ['ltr', 'rtl'], true)) {
+            $attr->set('dir', $direction);
         }
 
         if (isset($this->attributes['lang'])) {
-            $attr->set('lang', $this->attributes['lang']);
+            $language = (string) $this->attributes['lang'];
+            if (\preg_match('/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/D', $language)) {
+                $attr->set('lang', $language);
+            }
         }
-
         if (isset($this->attributes['title'])) {
-            $attr->set('title', $this->attributes['title']);
+            $attr->set('title', (string) $this->attributes['title']);
         }
 
         return $attr;
     }
 
-    /**
-     * Return html code.
-     */
     public function __toString(): string
     {
         return '<bdo '.$this->getAttributes().'>'.$this->getBody().'</bdo>';

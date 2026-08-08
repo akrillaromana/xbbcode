@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /******************************************************************************
  *                                                                            *
  *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
@@ -20,10 +22,10 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
-use Xbbcode\Xbbcode;
+use akrillaromana\xbbcode\Attributes;
+use akrillaromana\xbbcode\Xbbcode;
 
 abstract class TagAbstract extends Xbbcode implements \Stringable
 {
@@ -119,7 +121,7 @@ abstract class TagAbstract extends Xbbcode implements \Stringable
 
     protected function getBody(): string
     {
-        if (\in_array(static::BEHAVIOUR, ['table', 'tr', 'ul'])) {
+        if (\in_array(static::BEHAVIOUR, ['table', 'tr', 'ul'], true)) {
             $this->cleanTreeText();
         }
 
@@ -127,11 +129,61 @@ abstract class TagAbstract extends Xbbcode implements \Stringable
     }
 
     /**
-     * Функция преобразует строку URL в соответствии с RFC 3986.
+     * Нормализует URL и блокирует опасные схемы.
+     *
+     * Относительные URL, якоря и protocol-relative URL разрешены.
+     *
+     * @param list<string> $allowedSchemes
      */
-    protected function parseUrl(string $url): string
+    protected function parseUrl(string $url, array $allowedSchemes = ['http', 'https']): string
     {
-        $parse = \parse_url($url);
+        $url = \trim($url);
+        if ($url === '' || \str_contains($url, '\\') || \preg_match('/[\x00-\x1F\x7F]/', $url)) {
+            return '';
+        }
+
+        // parse_url() имеет платформенно-зависимое поведение для некоторых
+        // байтов UTF-8: на macOS отдельные continuation bytes могут быть
+        // заменены на "_" ещё до возврата компонентов URL. Перед разбором
+        // переводим только сырые non-ASCII bytes в percent-encoding. Это не
+        // меняет ASCII-разделители URL и сохраняет исходные UTF-8 данные.
+        $urlForParsing = \preg_replace_callback(
+            '/[\x80-\xFF]/',
+            static fn (array $match): string => \sprintf('%%%02X', \ord($match[0])),
+            $url
+        );
+        if ($urlForParsing === null) {
+            return '';
+        }
+
+        $parse = \parse_url($urlForParsing);
+        if ($parse === false) {
+            return '';
+        }
+
+        if (isset($parse['scheme'])) {
+            $scheme = \strtolower($parse['scheme']);
+            if (!\in_array($scheme, $allowedSchemes, true)) {
+                return '';
+            }
+            $parse['scheme'] = $scheme;
+
+            if (\in_array($scheme, ['http', 'https'], true) && !isset($parse['host'])) {
+                return '';
+            }
+        } elseif (\str_starts_with($url, '//') && !isset($parse['host'])) {
+            return '';
+        }
+
+        // Учётные данные внутри пользовательской ссылки затрудняют визуальную
+        // проверку фактического узла и регулярно используются в фишинговых URL.
+        if (isset($parse['user']) || isset($parse['pass'])) {
+            return '';
+        }
+
+        if (isset($parse['port']) && ($parse['port'] < 1 || $parse['port'] > 65535)) {
+            return '';
+        }
 
         $out = '';
         if (isset($parse['scheme'])) {
@@ -140,61 +192,141 @@ abstract class TagAbstract extends Xbbcode implements \Stringable
             $out .= '//';
         }
 
-        if (isset($parse['user'], $parse['pass'])) {
-            $out .= \rawurlencode($parse['user']).':'.\rawurlencode($parse['pass']).'@';
-        } elseif (isset($parse['user'])) {
-            $out .= \rawurlencode($parse['user']).'@';
-        }
         if (isset($parse['host'])) {
-            $out .= \rawurlencode($parse['host']);
+            // Декодируем только percent-encoded bytes >= 0x80. ASCII escapes
+            // намеренно не раскрываются, чтобы %2F, %40, %2E и подобные
+            // последовательности не могли изменить структуру host.
+            $host = \preg_replace_callback(
+                '/%([89A-Fa-f][0-9A-Fa-f])/',
+                static fn (array $match): string => \chr((int) \hexdec($match[1])),
+                $parse['host']
+            );
+            if ($host === null) {
+                return '';
+            }
+
+            $host = $this->normalizeHost($host);
+            if ($host === '') {
+                return '';
+            }
+            $out .= $host;
         }
+
         if (isset($parse['port'])) {
             $out .= ':'.$parse['port'];
         }
-        if (isset($parse['path'])) {
-            $out .= \str_replace('%2F', '/', \rawurlencode($parse['path']));
-        }
-        if (isset($parse['query'])) {
-            $query = $this->parseStr($parse['query']);
-            // parse_str($parse['query'], $query); //replace spaces and dots
 
-            // PHP 5.4.0 - PHP_QUERY_RFC3986
-            $out .= '?'.\str_replace('+', '%20', \rtrim(\http_build_query($query, '', '&'), '='));
+        if (isset($parse['path'])) {
+            $segments = \explode('/', $parse['path']);
+            $segments = \array_map(
+                static fn (string $segment): string => \rawurlencode(\rawurldecode($segment)),
+                $segments
+            );
+            $out .= \implode('/', $segments);
         }
+
+        if (isset($parse['query'])) {
+            $out .= '?'.$this->normalizeQuery($parse['query']);
+        }
+
         if (isset($parse['fragment'])) {
-            $out .= '#'.\rawurlencode($parse['fragment']);
+            $out .= '#'.\rawurlencode(\rawurldecode($parse['fragment']));
         }
 
         return $out;
     }
 
-    /**
-     * Аналог parse_str но без преобразования точек и пробелов в подчеркивания.
-     */
-    private function parseStr(string $str): array
+    protected function isAllowedHost(string $host, array $allowedHosts): bool
     {
-        $original = ['.', ' '];
-        $replace = ["xbbdot\txbbdot", "xbbspace\txbbspace"];
-
-        $query = [];
-        \parse_str(\str_replace($original, $replace, $str), $query);
-
-        foreach ($query as $k => $v) {
-            unset($query[$k]);
-            $query[\str_replace($replace, $original, $k)] = \str_replace($replace, $original, $v);
+        $host = \strtolower(\trim($host, '.'));
+        foreach ($allowedHosts as $allowedHost) {
+            $allowedHost = \strtolower(\trim($allowedHost, '.'));
+            if ($host === $allowedHost || \str_ends_with($host, '.'.$allowedHost)) {
+                return true;
+            }
         }
 
-        return $query;
+        return false;
+    }
+
+    private function normalizeHost(string $host): string
+    {
+        $host = \strtolower(\trim($host));
+        if ($host === '') {
+            return '';
+        }
+
+        $unwrappedHost = \trim($host, '[]');
+        if (\filter_var($unwrappedHost, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV6)) {
+            return '['.$unwrappedHost.']';
+        }
+
+        if (\filter_var($host, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV4)) {
+            return $host;
+        }
+
+        if (\function_exists('idn_to_ascii')) {
+            $asciiHost = \idn_to_ascii($host, \IDNA_DEFAULT, \INTL_IDNA_VARIANT_UTS46);
+            if ($asciiHost !== false) {
+                $host = \strtolower($asciiHost);
+            }
+        }
+
+        return \preg_match('/^(?=.{1,253}\z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*\.?\z/D', $host)
+            ? \rtrim($host, '.')
+            : '';
+    }
+
+    private function normalizeQuery(string $query): string
+    {
+        $pairs = [];
+        foreach (\preg_split('/[&;]/', $query) ?: [] as $part) {
+            if ($part === '') {
+                continue;
+            }
+
+            [$name, $value] = \array_pad(\explode('=', $part, 2), 2, null);
+            $encodedName = \rawurlencode(\rawurldecode($name));
+            if ($value === null) {
+                $pairs[] = $encodedName;
+                continue;
+            }
+            $pairs[] = $encodedName.'='.\rawurlencode(\rawurldecode($value));
+        }
+
+        return \implode('&', $pairs);
     }
 
     protected function isValidSize(string $size): bool
     {
-        return (bool) \preg_match('/^[0-9]+(?:px|%)?$/i', $size);
+        if (!\preg_match('/^([0-9]+)(px|%)?$/i', $size, $match)) {
+            return false;
+        }
+
+        $number = (int) $match[1];
+        $unit = \strtolower($match[2] ?? '');
+
+        return $number > 0 && ($unit === '%' ? $number <= 100 : $number <= 10000);
     }
 
     protected function isValidNumber(string $number): bool
     {
         return (bool) \preg_match('/^[0-9]+$/', $number);
+    }
+
+    protected function isValidIntegerRange(string $number, int $minimum, int $maximum): bool
+    {
+        if (!\preg_match('/^-?[0-9]+$/D', $number)) {
+            return false;
+        }
+
+        $validated = \filter_var(
+            $number,
+            \FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => $minimum, 'max_range' => $maximum]]
+        );
+
+        return $validated !== false;
     }
 
     protected function isValidFontSize(string $size): bool
@@ -219,11 +351,22 @@ abstract class TagAbstract extends Xbbcode implements \Stringable
 
     protected function isValidOlType(string $olType): bool
     {
-        return (bool) \preg_match('/^[a-z0-9]+$/i', $olType);
+        return \in_array($olType, ['1', 'a', 'A', 'i', 'I'], true);
     }
 
     protected function isValidTarget(string $target): bool
     {
-        return \in_array(\strtolower($target), ['_blank', '_self', '_parent', '_top'], true) || \preg_match('/^[^\W_]\w+$/', $target);
+        return \in_array(\strtolower($target), ['_blank', '_self', '_parent', '_top'], true)
+            || (bool) \preg_match('/^[^\W_]\w+$/D', $target);
+    }
+
+    protected function escapeHtml(string $value, int $flags = \ENT_QUOTES): string
+    {
+        return \htmlspecialchars(
+            $value,
+            $flags | \ENT_SUBSTITUTE | \ENT_HTML5,
+            'UTF-8',
+            false
+        );
     }
 }

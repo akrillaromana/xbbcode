@@ -1,8 +1,23 @@
-name: Continuous Integration
+name: Проверка
 
-on:
-  - push
-  - pull_request
+'on':
+  pull_request:
+    branches:
+      - master
+    types:
+      - opened
+      - synchronize
+      - reopened
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   tests:
@@ -10,79 +25,67 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - operating-system: 'ubuntu-latest'
+          - operating-system: ubuntu-latest
             php-version: '8.2'
-            job-description: 'Ubuntu; PHP 8.2; latest-deps'
-
-          - operating-system: 'ubuntu-latest'
+            composer-flags: ''
+            description: 'Ubuntu, PHP 8.2, актуальные зависимости'
+          - operating-system: ubuntu-latest
             php-version: '8.2'
             composer-flags: '--prefer-lowest'
-            job-description: 'Ubuntu; PHP 8.2; lowest-deps'
-
-          - operating-system: 'ubuntu-latest'
+            description: 'Ubuntu, PHP 8.2, минимальные зависимости'
+          - operating-system: ubuntu-latest
             php-version: '8.3'
-            job-description: 'Ubuntu; PHP 8.3; latest-deps'
-
-          - operating-system: 'ubuntu-latest'
-            php-version: '8.3'
-            composer-flags: '--prefer-lowest'
-            job-description: 'Ubuntu; PHP 8.3; lowest-deps'
-
-          - operating-system: 'ubuntu-latest'
+            composer-flags: ''
+            description: 'Ubuntu, PHP 8.3'
+          - operating-system: ubuntu-latest
             php-version: '8.4'
-            job-description: 'Ubuntu; PHP 8.4; latest-deps'
-
-          - operating-system: 'ubuntu-latest'
-            php-version: '8.4'
-            composer-flags: '--prefer-lowest'
-            job-description: 'Ubuntu; PHP 8.4; lowest-deps'
-
-          - operating-system: 'ubuntu-latest'
+            composer-flags: ''
+            description: 'Ubuntu, PHP 8.4'
+          - operating-system: ubuntu-latest
             php-version: '8.5'
-            job-description: 'Ubuntu; PHP 8.5; latest-deps'
-
-          - operating-system: 'ubuntu-latest'
+            composer-flags: ''
+            description: 'Ubuntu, PHP 8.5'
+          - operating-system: windows-latest
+            php-version: '8.2'
+            composer-flags: ''
+            description: 'Windows, PHP 8.2'
+          - operating-system: windows-latest
             php-version: '8.5'
-            composer-flags: '--prefer-lowest'
-            job-description: 'Ubuntu; PHP 8.5; lowest-deps'
-
-          - operating-system: 'windows-latest'
+            composer-flags: ''
+            description: 'Windows, PHP 8.5'
+          - operating-system: macos-latest
             php-version: '8.5'
-            job-description: 'Windows; PHP 8.5; latest-deps'
+            composer-flags: ''
+            description: 'macOS, PHP 8.5'
 
-          - operating-system: 'macos-latest'
-            php-version: '8.5'
-            job-description: 'MacOS; PHP 8.5; latest-deps'
-
-    name: ${{ matrix.job-description }}
-
+    name: ${{ matrix.description }}
     runs-on: ${{ matrix.operating-system }}
 
     steps:
-      - name: Set git to use LF
-        run: |
-          git config --global core.autocrlf false
-          git config --global core.eol lf
-
-      - name: Checkout code
+      - name: Получение исходного кода
         uses: actions/checkout@v6
 
-      - name: Setup PHP
+      - name: Настройка PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
           tools: composer:v2
 
-      - name: Install dependencies
-        uses: nick-fields/retry@v4
-        with:
-          timeout_minutes: 5
-          max_attempts: 5
-          retry_wait_seconds: 30
-          command: |
-            composer update --no-security-blocking --optimize-autoloader --no-interaction --ansi --no-progress --prefer-dist ${{ matrix.composer-flags }}
-            composer info -D
+      - name: Проверка composer.json
+        run: composer validate --strict
 
-      - name: Tests
-        run: vendor/bin/phpunit --configuration phpunit.xml.dist
+      - name: Подключение форка GeSHi
+        run: composer config repositories.akrillaromana-geshi vcs https://github.com/akrillaromana/geshi-1.0
+
+      - name: Установка зависимостей
+        run: composer update --with-all-dependencies --optimize-autoloader --no-interaction --no-progress --prefer-dist ${{ matrix.composer-flags }}
+
+      - name: Проверка безопасности файла блокировки
+        run: composer audit --locked
+
+      - name: Автономные и модульные тесты
+        run: composer test
+
+      - name: Проверка синтаксиса
+        run: composer lint

@@ -20,7 +20,7 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
 /**
  * Class Yandex
@@ -32,15 +32,15 @@ class Yandex extends A
     {
         $href = '';
         if (isset($this->attributes['yandex'])) {
-            $href = $this->attributes['yandex'];
+            $href = (string) $this->attributes['yandex'];
         }
         if (!$href && isset($this->attributes['q'])) {
-            $href = $this->attributes['q'];
+            $href = (string) $this->attributes['q'];
         }
         if (!$href) {
             $href = $this->getTreeText();
         }
 
-        return '//yandex.com/yandsearch?text='.\rawurlencode($href);
+        return 'https://yandex.com/search/?text='.\rawurlencode((string) $href);
     }
 }

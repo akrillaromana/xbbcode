@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /******************************************************************************
  *                                                                            *
  *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
@@ -9,42 +11,39 @@
  *   the Free Software Foundation; either version 2 of the License, or        *
  *   (at your option) any later version.                                      *
  *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+ *****************************************************************************/
 
-namespace Xbbcode;
+namespace akrillaromana\xbbcode;
 
-class Attributes extends \ArrayObject implements \Stringable
+final class Attributes extends \ArrayObject implements \Stringable
 {
-    /**
-     * @var array<string, string>
-     */
-    protected array $attributes = ['class' => 'bb'];
+    public function __construct()
+    {
+        parent::__construct(['class' => 'bb'], \ArrayObject::ARRAY_AS_PROPS);
+    }
 
     public function getAttributeValue(string $name): string
     {
-        return $this->attributes[$name];
+        if (!$this->offsetExists($name)) {
+            throw new \OutOfBoundsException('HTML-атрибут не найден: '.$name);
+        }
+
+        return (string) $this->offsetGet($name);
     }
 
     public function set(string $name, string $value): self
     {
-        $this->attributes[$name] = $value;
+        $this->offsetSet($name, $value);
 
         return $this;
     }
 
     public function add(string $name, string $value): self
     {
-        if (isset($this->attributes[$name])) {
-            $this->attributes[$name] .= ' '.$value;
+        if ($this->offsetExists($name)) {
+            $current = \trim((string) $this->offsetGet($name));
+            $value = \trim($value);
+            $this->set($name, $current === '' ? $value : $current.' '.$value);
         } else {
             $this->set($name, $value);
         }
@@ -54,23 +53,43 @@ class Attributes extends \ArrayObject implements \Stringable
 
     public function remove(string $name): self
     {
-        unset($this->attributes[$name]);
+        $this->offsetUnset($name);
 
         return $this;
     }
 
-    public function getIterator(): \ArrayIterator
+    public function offsetSet(mixed $key, mixed $value): void
     {
-        return new \ArrayIterator($this->attributes);
+        if (!\is_string($key) || !\preg_match('/^[A-Za-z_:][A-Za-z0-9:._-]*$/D', $key)) {
+            throw new \InvalidArgumentException('Недопустимое имя HTML-атрибута: '.(string) $key);
+        }
+
+        if (!\is_scalar($value) && !$value instanceof \Stringable && $value !== null) {
+            throw new \InvalidArgumentException('Значение HTML-атрибута должно преобразовываться в строку.');
+        }
+
+        parent::offsetSet($key, (string) $value);
     }
 
     public function __toString(): string
     {
-        $str = '';
-        foreach ($this->getIterator() as $name => $value) {
-            $str .= \htmlspecialchars($name, \ENT_NOQUOTES).'="'.\htmlspecialchars($value).'" ';
+        $attributes = [];
+        foreach ($this as $name => $value) {
+            $escapedName = \htmlspecialchars(
+                (string) $name,
+                \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5,
+                'UTF-8',
+                false
+            );
+            $escapedValue = \htmlspecialchars(
+                (string) $value,
+                \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5,
+                'UTF-8',
+                false
+            );
+            $attributes[] = $escapedName.'="'.$escapedValue.'"';
         }
 
-        return \rtrim($str);
+        return \implode(' ', $attributes);
     }
 }

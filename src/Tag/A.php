@@ -1,32 +1,13 @@
 <?php
 
-/******************************************************************************
- *                                                                            *
- *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
- *                                                                            *
- *   This program is free software; you can redistribute it and/or modify     *
- *   it under the terms of the GNU General Public License as published by     *
- *   the Free Software Foundation; either version 2 of the License, or        *
- *   (at your option) any later version.                                      *
- *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+declare(strict_types=1);
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
- * Class A
- * Класс для тегов [a], [anchor] и [url].
+ * Обработчик тегов [a], [anchor] и [url].
  */
 class A extends TagAbstract
 {
@@ -35,19 +16,15 @@ class A extends TagAbstract
     protected function getHref(): string
     {
         $href = '';
-        if (isset($this->attributes['url'])) {
-            $href = $this->attributes['url'];
+        foreach (['url', 'a', 'href', 'anchor'] as $attributeName) {
+            $candidate = \trim((string) ($this->attributes[$attributeName] ?? ''));
+            if ($candidate !== '') {
+                $href = $candidate;
+                break;
+            }
         }
-        if (!$href && isset($this->attributes['a'])) {
-            $href = $this->attributes['a'];
-        }
-        if (!$href && isset($this->attributes['href'])) {
-            $href = $this->attributes['href'];
-        }
-        if (!$href && isset($this->attributes['anchor'])) {
-            $href = $this->attributes['anchor'];
-        }
-        if (!$href) {
+
+        if ($href === '') {
             $href = $this->getTreeText();
         }
 
@@ -59,29 +36,34 @@ class A extends TagAbstract
         $attr = new Attributes();
 
         $href = $this->getHref();
-        if ($href) {
+        if ($href !== '') {
             $attr->set('href', $href);
         }
 
         if (isset($this->attributes['title'])) {
-            $attr->set('title', $this->attributes['title']);
+            $attr->set('title', (string) $this->attributes['title']);
         }
 
         if (isset($this->attributes['target'])) {
-            if ($this->isValidTarget($this->attributes['target'])) {
-                $attr->set('target', $this->attributes['target']);
+            $target = (string) $this->attributes['target'];
+            if ($this->isValidTarget($target)) {
+                $attr->set('target', $target);
+                if (\strtolower($target) === '_blank') {
+                    $attr->set('rel', 'noopener noreferrer');
+                }
             }
         }
 
         return $attr;
     }
 
-    /**
-     * Return html code.
-     */
     public function __toString(): string
     {
         $this->setAutoLinks(false);
+
+        if ($this->getHref() === '') {
+            return $this->getBody();
+        }
 
         return '<a '.$this->getAttributes().'>'.$this->getBody().'</a>';
     }

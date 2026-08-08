@@ -1,92 +1,83 @@
 <?php
 
-/******************************************************************************
- *                                                                            *
- *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
- *                                                                            *
- *   This program is free software; you can redistribute it and/or modify     *
- *   it under the terms of the GNU General Public License as published by     *
- *   the Free Software Foundation; either version 2 of the License, or        *
- *   (at your option) any later version.                                      *
- *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+declare(strict_types=1);
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
-/**
- * Class Youtube
- * Класс для тега [youtube].
- */
 class Youtube extends TagAbstract
 {
     public const BEHAVIOUR = 'img';
+
     public int $width = 560;
     public int $height = 315;
 
     protected function getSrc(): string
     {
-        $src = $this->attributes['src'] ?? '';
-
-        if (!$src) {
-            $src = $this->getTreeText();
+        $value = \trim((string) ($this->attributes['src'] ?? $this->getTreeText()));
+        if ($value === '') {
+            return '';
         }
 
-        $parse = \parse_url($src);
-        if (isset($parse['path'], $parse['query'])) {
-            \parse_str($parse['query'], $query);
-            if (isset($query['v'])) {
-                $src = $query['v'];
+        $id = $value;
+        $parsed = \parse_url($value);
+        if ($parsed !== false && isset($parsed['host'])) {
+            if (!$this->isAllowedHost($parsed['host'], ['youtube.com', 'youtu.be', 'youtube-nocookie.com'])) {
+                return '';
+            }
+
+            $host = \strtolower($parsed['host']);
+            if (\str_ends_with($host, 'youtu.be')) {
+                $id = \trim((string) ($parsed['path'] ?? ''), '/');
+            } elseif (isset($parsed['query'])) {
+                \parse_str($parsed['query'], $query);
+                $id = \is_string($query['v'] ?? null) ? $query['v'] : '';
+            } elseif (isset($parsed['path']) && \preg_match('~/embed/([A-Za-z0-9_-]+)~', $parsed['path'], $match)) {
+                $id = $match[1];
+            } else {
+                $id = '';
             }
         }
 
-        return $src ? '//www.youtube.com/embed/'.\rawurlencode($src) : '';
+        if (!\preg_match('/^[A-Za-z0-9_-]{6,64}$/D', $id)) {
+            return '';
+        }
+
+        return 'https://www.youtube-nocookie.com/embed/'.\rawurlencode($id);
     }
 
     protected function getAttributes(): Attributes
     {
         $attr = new Attributes();
-
-        $attr->set('frameborder', '0');
-        $attr->set('allowfullscreen', 'allowfullscreen');
-        $attr->set('width', (string) $this->width);
-        $attr->set('height', (string) $this->height);
+        $attr->set('frameborder', '0')
+            ->set('allowfullscreen', 'allowfullscreen')
+            ->set('loading', 'lazy')
+            ->set('referrerpolicy', 'strict-origin-when-cross-origin')
+            ->set('width', (string) \min(10000, \max(1, $this->width)))
+            ->set('height', (string) \min(10000, \max(1, $this->height)));
 
         $src = $this->getSrc();
-        if ($src) {
+        if ($src !== '') {
             $attr->set('src', $src);
         }
 
-        if (isset($this->attributes['width'])) {
-            if ($this->isValidSize($this->attributes['width'])) {
-                $attr->set('width', $this->attributes['width']);
-            }
+        if (isset($this->attributes['width']) && $this->isValidSize((string) $this->attributes['width'])) {
+            $attr->set('width', (string) $this->attributes['width']);
         }
-
-        if (isset($this->attributes['height'])) {
-            if ($this->isValidSize($this->attributes['height'])) {
-                $attr->set('height', $this->attributes['height']);
-            }
+        if (isset($this->attributes['height']) && $this->isValidSize((string) $this->attributes['height'])) {
+            $attr->set('height', (string) $this->attributes['height']);
         }
 
         return $attr;
     }
 
-    /**
-     * Return html code.
-     */
     public function __toString(): string
     {
+        if ($this->getSrc() === '') {
+            return $this->escapeHtml($this->getTreeText(), \ENT_NOQUOTES);
+        }
+
         return '<iframe '.$this->getAttributes().'></iframe>';
     }
 }

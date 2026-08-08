@@ -20,7 +20,7 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
 /**
  * Class Google
@@ -32,15 +32,15 @@ class Google extends A
     {
         $href = '';
         if (isset($this->attributes['google'])) {
-            $href = $this->attributes['google'];
+            $href = (string) $this->attributes['google'];
         }
         if (!$href && isset($this->attributes['q'])) {
-            $href = $this->attributes['q'];
+            $href = (string) $this->attributes['q'];
         }
         if (!$href) {
             $href = $this->getTreeText();
         }
 
-        return '//www.google.com/search?q='.\rawurlencode($href);
+        return 'https://www.google.com/search?q='.\rawurlencode((string) $href);
     }
 }

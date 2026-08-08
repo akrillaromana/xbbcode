@@ -1,25 +1,27 @@
 <?php
 
-namespace Xbbcode\Tests\Tag;
+declare(strict_types=1);
 
-use Xbbcode\Xbbcode;
+namespace akrillaromana\xbbcode\Tests\Tag;
 
-class GoogleTest extends \PHPUnit\Framework\TestCase
+use akrillaromana\xbbcode\Xbbcode;
+use PHPUnit\Framework\TestCase;
+
+final class GoogleTest extends TestCase
 {
     public function testTag(): void
     {
-        $text = 'test [google]xBBCode[/google].';
-        $result = 'test <a class="bb" href="//www.google.com/search?q=xBBCode">xBBCode</a>.';
-
         $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        $xbbcode->parse('test [google]xBBCode[/google].');
+        self::assertSame(
+            'test <a class="bb" href="https://www.google.com/search?q=xBBCode">xBBCode</a>.',
+            $xbbcode->getHtml()
+        );
 
-        $text = 'test [google=xBBCode]search[/google].';
-        $result = 'test <a class="bb" href="//www.google.com/search?q=xBBCode">search</a>.';
-
-        $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        $xbbcode->parse('test [google=xBBCode]search[/google].');
+        self::assertSame(
+            'test <a class="bb" href="https://www.google.com/search?q=xBBCode">search</a>.',
+            $xbbcode->getHtml()
+        );
     }
 }

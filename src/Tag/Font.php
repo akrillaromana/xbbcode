@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Font
@@ -51,7 +51,7 @@ class Font extends TagAbstract
             $attr->set('color', $this->attributes['color']);
         }
 
-        if (isset($this->attributes['size'])) {
+        if (isset($this->attributes['size']) && $this->isValidFontSize((string) $this->attributes['size'])) {
             $attr->set('size', $this->attributes['size']);
         }
 
