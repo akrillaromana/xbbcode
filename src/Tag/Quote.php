@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Quote
@@ -45,7 +45,7 @@ class Quote extends TagAbstract
         }
 
         if ($author) {
-            return '<div class="bb_quote_author">'.\htmlspecialchars($author, \ENT_NOQUOTES).':</div>';
+            return '<div class="bb_quote_author">'.$this->escapeHtml((string) $author, \ENT_NOQUOTES).':</div>';
         }
 
         return '';

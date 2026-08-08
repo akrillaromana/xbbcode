@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Ul
@@ -35,12 +35,6 @@ class Ul extends TagAbstract
     protected function getAttributes(): Attributes
     {
         $attr = new Attributes();
-
-        if (isset($this->attributes['*'])) {
-            if ($this->isValidNumber($this->attributes['*'])) {
-                $attr->set('value', $this->attributes['*']);
-            }
-        }
 
         if (isset($this->attributes['type'])) {
             if ($this->isValidUlType($this->attributes['type'])) {

@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Ol
@@ -36,9 +36,13 @@ class Ol extends TagAbstract
     {
         $attr = new Attributes();
 
-        if (isset($this->attributes['*'])) {
-            if ($this->isValidNumber($this->attributes['*'])) {
-                $attr->set('value', $this->attributes['*']);
+        foreach (['start', 'ol', '*'] as $attributeName) {
+            if (isset($this->attributes[$attributeName])) {
+                $start = (string) $this->attributes[$attributeName];
+                if ($this->isValidIntegerRange($start, -2147483648, 2147483647)) {
+                    $attr->set('start', $start);
+                }
+                break;
             }
         }
 

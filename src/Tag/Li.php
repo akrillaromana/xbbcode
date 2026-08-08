@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Li
@@ -37,7 +37,7 @@ class Li extends TagAbstract
         $attr = new Attributes();
 
         if (isset($this->attributes['*'])) {
-            if ($this->isValidNumber($this->attributes['*'])) {
+            if ($this->isValidIntegerRange((string) $this->attributes['*'], -2147483648, 2147483647)) {
                 $attr->set('value', $this->attributes['*']);
             }
         }

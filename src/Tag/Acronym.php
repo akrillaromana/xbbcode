@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Acronym
@@ -36,8 +36,9 @@ class Acronym extends TagAbstract
     {
         $attr = new Attributes();
 
-        if ($this->attributes['acronym']) {
-            $attr->set('title', $this->attributes['acronym']);
+        $title = (string) ($this->attributes['acronym'] ?? $this->attributes['title'] ?? '');
+        if ($title !== '') {
+            $attr->set('title', $title);
         }
 
         return $attr;

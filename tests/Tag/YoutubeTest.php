@@ -1,25 +1,24 @@
 <?php
 
-namespace Xbbcode\Tests\Tag;
+declare(strict_types=1);
 
-use Xbbcode\Xbbcode;
+namespace akrillaromana\xbbcode\Tests\Tag;
 
-class YoutubeTest extends \PHPUnit\Framework\TestCase
+use akrillaromana\xbbcode\Xbbcode;
+use PHPUnit\Framework\TestCase;
+
+final class YoutubeTest extends TestCase
 {
+    private const EXPECTED = 'test <iframe class="bb" frameborder="0" allowfullscreen="allowfullscreen" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" width="560" height="315" src="https://www.youtube-nocookie.com/embed/qH5IQbpu9NU"></iframe>.';
+
     public function testTag(): void
     {
-        $text = 'test [youtube]http://www.youtube.com/watch?v=qH5IQbpu9NU[/youtube].';
-        $result = 'test <iframe class="bb" frameborder="0" allowfullscreen="allowfullscreen" width="560" height="315" src="//www.youtube.com/embed/qH5IQbpu9NU"></iframe>.';
-
         $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
 
-        $text = 'test [youtube]qH5IQbpu9NU[/youtube].';
-        $result = 'test <iframe class="bb" frameborder="0" allowfullscreen="allowfullscreen" width="560" height="315" src="//www.youtube.com/embed/qH5IQbpu9NU"></iframe>.';
+        $xbbcode->parse('test [youtube]http://www.youtube.com/watch?v=qH5IQbpu9NU[/youtube].');
+        self::assertSame(self::EXPECTED, $xbbcode->getHtml());
 
-        $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        $xbbcode->parse('test [youtube]qH5IQbpu9NU[/youtube].');
+        self::assertSame(self::EXPECTED, $xbbcode->getHtml());
     }
 }

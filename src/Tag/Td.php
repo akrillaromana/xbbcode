@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Td
@@ -49,13 +49,13 @@ class Td extends TagAbstract
         }
 
         if (isset($this->attributes['colspan'])) {
-            if ($this->isValidNumber($this->attributes['colspan'])) {
+            if ($this->isValidIntegerRange((string) $this->attributes['colspan'], 1, 1000)) {
                 $attr->set('colspan', $this->attributes['colspan']);
             }
         }
 
         if (isset($this->attributes['rowspan'])) {
-            if ($this->isValidNumber($this->attributes['rowspan'])) {
+            if ($this->isValidIntegerRange((string) $this->attributes['rowspan'], 1, 1000)) {
                 $attr->set('rowspan', $this->attributes['rowspan']);
             }
         }

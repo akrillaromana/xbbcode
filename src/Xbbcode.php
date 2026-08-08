@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /******************************************************************************
  *                                                                            *
  *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
@@ -20,43 +22,43 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode;
+namespace akrillaromana\xbbcode;
 
-use Xbbcode\Tag\A;
-use Xbbcode\Tag\Abbr;
-use Xbbcode\Tag\Acronym;
-use Xbbcode\Tag\Address;
-use Xbbcode\Tag\Align;
-use Xbbcode\Tag\Altfont;
-use Xbbcode\Tag\Bbcode;
-use Xbbcode\Tag\Bdo;
-use Xbbcode\Tag\Br;
-use Xbbcode\Tag\Caption;
-use Xbbcode\Tag\Code;
-use Xbbcode\Tag\Color;
-use Xbbcode\Tag\Email;
-use Xbbcode\Tag\Font;
-use Xbbcode\Tag\Google;
-use Xbbcode\Tag\Hr;
-use Xbbcode\Tag\Img;
-use Xbbcode\Tag\Li;
-use Xbbcode\Tag\Nobb;
-use Xbbcode\Tag\Ol;
-use Xbbcode\Tag\P;
-use Xbbcode\Tag\Quote;
-use Xbbcode\Tag\Rutube;
-use Xbbcode\Tag\Simple;
-use Xbbcode\Tag\Size;
-use Xbbcode\Tag\Spoiler;
-use Xbbcode\Tag\Table;
-use Xbbcode\Tag\TagAbstract;
-use Xbbcode\Tag\Td;
-use Xbbcode\Tag\Th;
-use Xbbcode\Tag\Tr;
-use Xbbcode\Tag\Ul;
-use Xbbcode\Tag\VkVideo;
-use Xbbcode\Tag\Yandex;
-use Xbbcode\Tag\Youtube;
+use akrillaromana\xbbcode\Tag\A;
+use akrillaromana\xbbcode\Tag\Abbr;
+use akrillaromana\xbbcode\Tag\Acronym;
+use akrillaromana\xbbcode\Tag\Address;
+use akrillaromana\xbbcode\Tag\Align;
+use akrillaromana\xbbcode\Tag\Altfont;
+use akrillaromana\xbbcode\Tag\Bbcode;
+use akrillaromana\xbbcode\Tag\Bdo;
+use akrillaromana\xbbcode\Tag\Br;
+use akrillaromana\xbbcode\Tag\Caption;
+use akrillaromana\xbbcode\Tag\Code;
+use akrillaromana\xbbcode\Tag\Color;
+use akrillaromana\xbbcode\Tag\Email;
+use akrillaromana\xbbcode\Tag\Font;
+use akrillaromana\xbbcode\Tag\Google;
+use akrillaromana\xbbcode\Tag\Hr;
+use akrillaromana\xbbcode\Tag\Img;
+use akrillaromana\xbbcode\Tag\Li;
+use akrillaromana\xbbcode\Tag\Nobb;
+use akrillaromana\xbbcode\Tag\Ol;
+use akrillaromana\xbbcode\Tag\P;
+use akrillaromana\xbbcode\Tag\Quote;
+use akrillaromana\xbbcode\Tag\Rutube;
+use akrillaromana\xbbcode\Tag\Simple;
+use akrillaromana\xbbcode\Tag\Size;
+use akrillaromana\xbbcode\Tag\Spoiler;
+use akrillaromana\xbbcode\Tag\Table;
+use akrillaromana\xbbcode\Tag\TagAbstract;
+use akrillaromana\xbbcode\Tag\Td;
+use akrillaromana\xbbcode\Tag\Th;
+use akrillaromana\xbbcode\Tag\Tr;
+use akrillaromana\xbbcode\Tag\Ul;
+use akrillaromana\xbbcode\Tag\VkVideo;
+use akrillaromana\xbbcode\Tag\Yandex;
+use akrillaromana\xbbcode\Tag\Youtube;
 
 class Xbbcode
 {
@@ -385,6 +387,9 @@ class Xbbcode
      * @var array<string, string>
      */
     protected array $mnemonics = [];
+
+    /** @var array<string, true> Мнемоники, созданные именно из текущего набора смайлов. */
+    private array $smileMnemonicKeys = [];
     /**
      * Флажок, включающий/выключающий автоматические ссылки.
      */
@@ -396,13 +401,13 @@ class Xbbcode
      */
     protected array $pregAutoLinks = [
         'pattern' => [
-            "'[\w\+]+://[A-z0-9\.\?\+\-/_=&%#:;]+[\w/=]+'si",
-            "'([^/])(www\.[A-z0-9\.\?\+\-/_=&%#:;]+[\w/=]+)'si",
-            "'[\w]+[\w\-\.]+@[\w\-\.]+\.[\w]+'si",
+            "'https?://[A-Za-z0-9\.\?\+\-/_=&%#:;~]+[A-Za-z0-9/=#]+'i",
+            "'([^/A-Za-z0-9])(www\.[A-Za-z0-9\.\?\+\-/_=&%#:;~]+[A-Za-z0-9/=#]+)'i",
+            "'[A-Za-z0-9.!#$%&*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+'i",
         ],
         'replacement' => [
-            '<a href="$0" target="_blank">$0</a>',
-            '$1<a href="http://$2" target="_blank">$2</a>',
+            '<a href="$0" target="_blank" rel="noopener noreferrer nofollow ugc">$0</a>',
+            '$1<a href="https://$2" target="_blank" rel="noopener noreferrer nofollow ugc">$2</a>',
             '<a href="mailto:$0">$0</a>',
         ],
         'highlight' => [
@@ -974,7 +979,7 @@ class Xbbcode
 
         // Removing all traces of parsing of disallowed tags.
         // In case if $allowed is not an array, assuming that everything is allowed
-        if ($allowed) {
+        if ($allowed !== null) {
             foreach ($this->getTags() as $key => $value) {
                 if (!\in_array($key, $allowed, true)) {
                     unset($this->tags[$key]);
@@ -1054,10 +1059,18 @@ class Xbbcode
     {
         $time_start = \microtime(true);
 
+        $this->tree = [];
+        $this->statistics['count_tags'] = 0;
+        $this->statistics['count_level'] = 0;
+
         if (\is_array($code)) {
             $is_tree = false;
             foreach ($code as $val) {
-                if (isset($val['val'])) {
+                if (!\is_array($val) || !isset($val['type'])) {
+                    throw new \InvalidArgumentException('Некорректная структура массива BBCode.');
+                }
+                if ($val['type'] === 'item' || \array_key_exists('val', $val)) {
+                    $this->assertSemanticTree($code);
                     $this->setTree($code);
                     $this->syntax = $this->getSyntax();
                     $is_tree = true;
@@ -1070,6 +1083,9 @@ class Xbbcode
             }
             $this->text = '';
             foreach ($this->syntax as $val) {
+                if (!\is_array($val) || !isset($val['str']) || !\is_string($val['str'])) {
+                    throw new \InvalidArgumentException('Некорректная синтаксическая структура BBCode.');
+                }
                 $this->text .= $val['str'];
             }
             $this->statistics['time_parse'] = \microtime(true) - $time_start;
@@ -1095,6 +1111,54 @@ class Xbbcode
 
         $this->parseTree();
         $this->statistics['time_parse'] = \microtime(true) - $time_start;
+    }
+
+    /**
+     * Проверяет внешний семантический массив до его использования парсером.
+     *
+     * @param array<int|string, mixed> $tree
+     */
+    private function assertSemanticTree(array $tree): void
+    {
+        foreach ($tree as $element) {
+            if (!\is_array($element) || !isset($element['type']) || !\is_string($element['type'])) {
+                throw new \InvalidArgumentException('Элемент семантического дерева должен содержать строковое поле type.');
+            }
+
+            if ($element['type'] === 'text') {
+                if (!isset($element['str']) || !\is_string($element['str'])) {
+                    throw new \InvalidArgumentException('Текстовый элемент семантического дерева должен содержать строковое поле str.');
+                }
+                continue;
+            }
+
+            if ($element['type'] !== 'item') {
+                throw new \InvalidArgumentException('Неизвестный тип элемента семантического дерева: '.$element['type']);
+            }
+
+            if (!isset($element['name']) || !\is_string($element['name']) || \trim($element['name']) === '') {
+                throw new \InvalidArgumentException('Элемент BBCode должен содержать непустое строковое поле name.');
+            }
+
+            $name = \strtolower(\trim($element['name']));
+            if (!isset($this->tags[$name])) {
+                throw new \InvalidArgumentException('Семантическое дерево содержит неподдерживаемый BBCode-тег: '.$name);
+            }
+
+            if (!isset($element['attributes']) || !\is_array($element['attributes'])) {
+                throw new \InvalidArgumentException('Элемент BBCode должен содержать массив attributes.');
+            }
+            foreach ($element['attributes'] as $attributeName => $attributeValue) {
+                if (!\is_string($attributeName) || !\is_string($attributeValue)) {
+                    throw new \InvalidArgumentException('Имена и значения атрибутов семантического дерева должны быть строками.');
+                }
+            }
+
+            if (!isset($element['val']) || !\is_array($element['val'])) {
+                throw new \InvalidArgumentException('Элемент BBCode должен содержать массив val.');
+            }
+            $this->assertSemanticTree($element['val']);
+        }
     }
 
     protected function finiteAutomaton(): array
@@ -1339,7 +1403,15 @@ class Xbbcode
 
     public function setSmile(string $key, string $name, string $title = ''): self
     {
-        $this->setMnemonic($key, '<img src="'.\htmlspecialchars($this->webPath.'/'.$name).'" alt="'.\htmlspecialchars($title).'" />');
+        if ($key === '') {
+            throw new \InvalidArgumentException('Мнемоника смайла не может быть пустой.');
+        }
+
+        $this->setMnemonic(
+            $key,
+            '<img src="'.$this->escapeHtml($this->webPath.'/'.$name).'" alt="'.$this->escapeHtml($title).'" />'
+        );
+        $this->smileMnemonicKeys[$key] = true;
 
         return $this;
     }
@@ -1347,6 +1419,7 @@ class Xbbcode
     public function removeMnemonic(string $key): self
     {
         unset($this->mnemonics[$key]);
+        unset($this->smileMnemonicKeys[$key]);
 
         return $this;
     }
@@ -1358,14 +1431,28 @@ class Xbbcode
 
     public function setMnemonics(array $mnemonics): self
     {
-        $this->mnemonics = $mnemonics;
+        $normalized = [];
+        foreach ($mnemonics as $key => $value) {
+            if (!\is_string($key) || $key === '' || !\is_string($value)) {
+                throw new \InvalidArgumentException('Карта мнемоник должна содержать непустые строковые ключи и строковые значения.');
+            }
+            $normalized[$key] = $value;
+        }
+
+        $this->mnemonics = $normalized;
+        $this->smileMnemonicKeys = [];
 
         return $this;
     }
 
     public function setMnemonic(string $key, string $value): self
     {
+        if ($key === '') {
+            throw new \InvalidArgumentException('Мнемоника не может быть пустой.');
+        }
+
         $this->mnemonics[$key] = $value;
+        unset($this->smileMnemonicKeys[$key]);
 
         return $this;
     }
@@ -1381,13 +1468,14 @@ class Xbbcode
 
     protected function reloadSmiles(): self
     {
+        foreach (\array_keys($this->smileMnemonicKeys) as $key) {
+            unset($this->mnemonics[$key]);
+        }
+        $this->smileMnemonicKeys = [];
+
         if ($this->getEnableSmiles()) {
             foreach ($this->getSmiles() as $key => $val) {
                 $this->setSmile($key, $val['name'], $val['title']);
-            }
-        } else {
-            foreach ($this->getSmiles() as $key => $val) {
-                $this->removeMnemonic($key);
             }
         }
 
@@ -1404,7 +1492,22 @@ class Xbbcode
      */
     public function setSmiles(array $smiles): self
     {
-        $this->smiles = $smiles;
+        $normalized = [];
+        foreach ($smiles as $key => $smile) {
+            if (!\is_string($key) || $key === '' || !\is_array($smile)) {
+                throw new \InvalidArgumentException('Некорректное описание смайла.');
+            }
+
+            $name = $smile['name'] ?? null;
+            $title = $smile['title'] ?? '';
+            if (!\is_string($name) || $name === '' || !\is_string($title)) {
+                throw new \InvalidArgumentException('Смайл должен содержать непустое строковое поле name и строковое поле title.');
+            }
+
+            $normalized[$key] = ['name' => $name, 'title' => $title];
+        }
+
+        $this->smiles = $normalized;
 
         $this->reloadSmiles();
 
@@ -1419,19 +1522,30 @@ class Xbbcode
         return $this->smiles;
     }
 
-    /**
-     * @param array<string, string> $tags
-     */
+    /** @param array<string, class-string<TagAbstract>> $tags */
     public function setTags(array $tags): self
     {
-        $this->tags = $tags;
+        $normalized = [];
+        foreach ($tags as $tagName => $handler) {
+            if (!\is_string($tagName) || !\is_string($handler)) {
+                throw new \InvalidArgumentException('Карта обработчиков тегов должна содержать только строки.');
+            }
+
+            $tagName = \strtolower(\trim($tagName));
+            if ($tagName === '') {
+                throw new \InvalidArgumentException('Имя BBCode-тега не может быть пустым.');
+            }
+            $this->assertTagHandler($handler);
+            $normalized[$tagName] = $handler;
+        }
+
+        $this->tags = $normalized;
+        $this->tagObjects = [];
 
         return $this;
     }
 
-    /**
-     * @return array<string, string>
-     */
+    /** @return array<string, class-string<TagAbstract>> */
     public function getTags(): array
     {
         return $this->tags;
@@ -1439,16 +1553,25 @@ class Xbbcode
 
     public function setTagHandler(string $tagName, string $handler): self
     {
-        if (!\is_subclass_of($handler, TagAbstract::class, true)) {
-            throw new \RuntimeException(\sprintf('%s should implements the %s class', $handler, TagAbstract::class));
+        $tagName = \strtolower(\trim($tagName));
+        if ($tagName === '') {
+            throw new \InvalidArgumentException('Имя BBCode-тега не может быть пустым.');
         }
+
+        $this->assertTagHandler($handler);
         $this->tags[$tagName] = $handler;
+        unset($this->tagObjects[$handler]);
 
         return $this;
     }
 
     public function getTagHandler(string $tagName): string
     {
+        $tagName = \strtolower($tagName);
+        if (!isset($this->tags[$tagName])) {
+            throw new \OutOfBoundsException('Обработчик BBCode-тега не найден: '.$tagName);
+        }
+
         return $this->tags[$tagName];
     }
 
@@ -1478,6 +1601,7 @@ class Xbbcode
 
     protected function getTagObject(string $tagName): TagAbstract
     {
+        $tagName = \strtolower($tagName);
         $this->includeTag($tagName);
 
         return $this->tagObjects[$this->tags[$tagName]];
@@ -1744,7 +1868,7 @@ class Xbbcode
                     ++$this->statistics['count_tags'];
                     break;
                 case 'close':
-                    $not_normal = isset($not_tags[$val['level']]) && $not_tags[$val['level']] = $val['name'];
+                    $not_normal = isset($not_tags[$val['level']]) && $not_tags[$val['level']] === $val['name'];
                     if ($not_normal) {
                         unset($not_tags[$val['level']]);
                         $type = (-1 < $normal_key) ? $normalized[$normal_key]['type'] : false;
@@ -1825,9 +1949,10 @@ class Xbbcode
                     unset($open_tags[$val['level']]);
                     break;
             }
-            if ($val['level'] > $this->statistics['count_level']) {
-                ++$this->statistics['count_level'];
-            }
+            $this->statistics['count_level'] = \max(
+                $this->statistics['count_level'],
+                (int) $val['level']
+            );
         }
 
         $this->setTree($result);
@@ -1847,19 +1972,35 @@ class Xbbcode
                 ];
             } else {
                 $sub_elems = $this->getSyntax($elem['val']);
-                $str = '';
-                $layout = [[0, '[']];
+                $str = $elem['name'];
+                $layout = [
+                    [0, '['],
+                    [2, $elem['name']],
+                ];
                 foreach ($elem['attributes'] as $name => $val) {
                     $val = $this->specialchars($val);
-                    if ($str) {
+
+                    // В историческом формате дерева первый элемент attributes
+                    // одновременно хранит имя тега и его значение по умолчанию.
+                    // При этом внешнее дерево может передать имя только в поле name.
+                    if ($name === $elem['name']) {
+                        if ($val !== '') {
+                            $str .= '="'.$val.'"';
+                            $layout[] = [3, '='];
+                            $layout[] = [5, '"'];
+                            $layout[] = [7, $val];
+                            $layout[] = [5, '"'];
+                        }
+                        continue;
+                    }
+
+                    if ($str !== '') {
                         $str .= ' ';
                         $layout[] = [4, ' '];
                         $layout[] = [6, $name];
-                    } else {
-                        $layout[] = [2, $name];
                     }
                     $str .= $name;
-                    if ($val) {
+                    if ($val !== '') {
                         $str .= '="'.$val.'"';
                         $layout[] = [3, '='];
                         $layout[] = [5, '"'];
@@ -1906,16 +2047,185 @@ class Xbbcode
 
     protected function insertMnemonics(string $text): string
     {
-        $text = \htmlspecialchars($text, \ENT_NOQUOTES);
-        if ($this->getAutoLinks()) {
-            $search = $this->pregAutoLinks['pattern'];
-            $replace = $this->pregAutoLinks['replacement'];
-            $text = \preg_replace($search, $replace, $text);
+        $text = $this->escapeHtml($text, \ENT_NOQUOTES);
+        $fragments = [];
+        $tokenPrefix = '__XBBCODE_FRAGMENT_'.\hash('sha256', $text).'_';
+        while (\str_contains($text, $tokenPrefix)) {
+            $tokenPrefix .= 'X';
         }
+
+        if ($this->getAutoLinks()) {
+            $text = $this->insertAutoLinks($text, $fragments, $tokenPrefix);
+        }
+
+        $mnemonicTokens = [];
+        foreach ($this->getMnemonics() as $mnemonic => $html) {
+            $token = $tokenPrefix.\count($fragments).'__';
+            $fragments[$token] = $html;
+            $mnemonicTokens[$mnemonic] = $token;
+        }
+        if ($mnemonicTokens !== []) {
+            $text = $this->replaceMnemonicsOutsideFragments($text, $mnemonicTokens, $fragments);
+        }
+
         $text = \str_replace('  ', '&#160;&#160;', \nl2br($text));
-        $text = \strtr($text, $this->getMnemonics());
+
+        if ($fragments !== []) {
+            $text = \strtr($text, $fragments);
+        }
 
         return $text;
+    }
+
+    /**
+     * @param array<string, string> $fragments
+     */
+    private function insertAutoLinks(string $text, array &$fragments, string $tokenPrefix): string
+    {
+        $pattern = '~(?P<url>https?://[^\s<>]+)|(?P<www>(?<![/A-Za-z0-9])www\.[^\s<>]+)|(?P<email>(?<![A-Za-z0-9.!#$%&\'*+/=?^_`{|}\~-])[A-Za-z0-9.!#$%&\'*+/=?^_`{|}\~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)~iu';
+
+        $replaced = \preg_replace_callback(
+            $pattern,
+            function (array $match) use (&$fragments, $tokenPrefix): string {
+                [$display, $suffix] = $this->splitAutoLinkSuffix((string) $match[0]);
+                if ($display === '') {
+                    return (string) $match[0];
+                }
+
+                $url = ($match['url'] ?? '') !== '' ? $display : '';
+                $www = ($match['www'] ?? '') !== '' ? $display : '';
+                $email = ($match['email'] ?? '') !== '' ? $display : '';
+
+                if ($url !== '') {
+                    $href = $this->normalizeAutoLinkUrl($url);
+                    if ($href === '') {
+                        return $display.$suffix;
+                    }
+                    $html = '<a href="'.$href.'" target="_blank" rel="noopener noreferrer nofollow ugc">'.$display.'</a>';
+                } elseif ($www !== '') {
+                    $href = $this->normalizeAutoLinkUrl('https://'.$www);
+                    if ($href === '') {
+                        return $display.$suffix;
+                    }
+                    $html = '<a href="'.$href.'" target="_blank" rel="noopener noreferrer nofollow ugc">'.$display.'</a>';
+                } else {
+                    $decodedEmail = \html_entity_decode($email, \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+                    if (!\filter_var($decodedEmail, \FILTER_VALIDATE_EMAIL)) {
+                        return $display.$suffix;
+                    }
+                    $html = '<a href="mailto:'.$email.'">'.$display.'</a>';
+                }
+
+                $token = $tokenPrefix.\count($fragments).'__';
+                $fragments[$token] = $html;
+
+                return $token.$suffix;
+            },
+            $text
+        );
+
+        return $replaced ?? $text;
+    }
+
+    /**
+     * @param array<string, string> $mnemonicTokens
+     * @param array<string, string> $fragments
+     */
+    private function replaceMnemonicsOutsideFragments(string $text, array $mnemonicTokens, array $fragments): string
+    {
+        if ($fragments === []) {
+            return \strtr($text, $mnemonicTokens);
+        }
+
+        $result = '';
+        $offset = 0;
+
+        // Токены добавляются в $fragments в том же порядке, в котором появляются
+        // в тексте. Поэтому можно пройти их линейно, не строя огромную регулярку.
+        // Это сохраняет уже сформированные HTML-фрагменты и не упирается в лимит
+        // размера PCRE при обработке тысяч автоматических ссылок.
+        foreach (\array_keys($fragments) as $token) {
+            $position = \strpos($text, $token, $offset);
+            if ($position === false) {
+                continue;
+            }
+
+            $result .= \strtr(\substr($text, $offset, $position - $offset), $mnemonicTokens);
+            $result .= $token;
+            $offset = $position + \strlen($token);
+        }
+
+        return $result.\strtr(\substr($text, $offset), $mnemonicTokens);
+    }
+
+    /** @return array{0: string, 1: string} */
+    private function splitAutoLinkSuffix(string $value): array
+    {
+        $suffix = '';
+        $entities = ['&quot;', '&#039;', '&apos;'];
+
+        do {
+            $changed = false;
+            foreach ($entities as $entity) {
+                if (\str_ends_with($value, $entity)) {
+                    $value = \substr($value, 0, -\strlen($entity));
+                    $suffix = $entity.$suffix;
+                    $changed = true;
+                    continue 2;
+                }
+            }
+
+            if ($value !== '' && \str_contains('.,;:!?', $value[-1])) {
+                $suffix = $value[-1].$suffix;
+                $value = \substr($value, 0, -1);
+                $changed = true;
+                continue;
+            }
+
+            if ($value !== '' && \str_contains("\"'", $value[-1])) {
+                $suffix = $value[-1].$suffix;
+                $value = \substr($value, 0, -1);
+                $changed = true;
+                continue;
+            }
+
+            foreach ([['(', ')'], ['[', ']'], ['{', '}']] as [$open, $close]) {
+                if (\str_ends_with($value, $close) && \substr_count($value, $close) > \substr_count($value, $open)) {
+                    $value = \substr($value, 0, -1);
+                    $suffix = $close.$suffix;
+                    $changed = true;
+                    continue 2;
+                }
+            }
+        } while ($changed);
+
+        return [$value, $suffix];
+    }
+
+    private function normalizeAutoLinkUrl(string $escapedUrl): string
+    {
+        $url = \html_entity_decode($escapedUrl, \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+        if ($url === '' || \str_contains($url, '\\') || \preg_match('/[\x00-\x1F\x7F]/', $url)) {
+            return '';
+        }
+
+        $parts = \parse_url($url);
+        if (
+            $parts === false
+            || !isset($parts['scheme'], $parts['host'])
+            || !\in_array(\strtolower((string) $parts['scheme']), ['http', 'https'], true)
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || \filter_var($url, \FILTER_VALIDATE_URL) === false
+        ) {
+            return '';
+        }
+
+        if (isset($parts['port']) && ($parts['port'] < 1 || $parts['port'] > 65535)) {
+            return '';
+        }
+
+        return $this->escapeHtml($url);
     }
 
     public function highlight(): string
@@ -1934,7 +2244,7 @@ class Xbbcode
 
         foreach ($this->syntax as $elem) {
             if ('text' === $elem['type']) {
-                $elem['str'] = \strtr(\htmlspecialchars($elem['str']), $chars);
+                $elem['str'] = \strtr($this->escapeHtml($elem['str']), $chars);
                 foreach ($this->getMnemonics() as $mnemonic => $value) {
                     $elem['str'] = \str_replace(
                         $mnemonic,
@@ -1942,7 +2252,10 @@ class Xbbcode
                         $elem['str']
                     );
                 }
-                $elem['str'] = \preg_replace($search, $replace, $elem['str']);
+                $replaced = \preg_replace($search, $replace, $elem['str']);
+                if ($replaced !== null) {
+                    $elem['str'] = $replaced;
+                }
                 $str .= $elem['str'];
             } else {
                 $str .= '<span class="bb_tag">';
@@ -1971,13 +2284,13 @@ class Xbbcode
                             }
                             break;
                         case 6:
-                            $str .= '<span class="bb_attribute_name">'.\htmlspecialchars($val[1]).'</span>';
+                            $str .= '<span class="bb_attribute_name">'.$this->escapeHtml((string) $val[1]).'</span>';
                             break;
                         case 7:
                             if (!\trim($val[1])) {
                                 $str .= $val[1];
                             } else {
-                                $str .= '<span class="bb_attribute_val">'.\strtr(\htmlspecialchars($val[1]), $chars).'</span>';
+                                $str .= '<span class="bb_attribute_val">'.\strtr($this->escapeHtml((string) $val[1]), $chars).'</span>';
                             }
                             break;
                         default:
@@ -2040,11 +2353,14 @@ class Xbbcode
             }
         }
 
-        $result = \preg_replace(
+        $normalizedResult = \preg_replace(
             "'\s*<br \/>\s*<br \/>\s*'i",
             "\n<br />&#160;<br />\n",
             $result
         );
+        if ($normalizedResult !== null) {
+            $result = $normalizedResult;
+        }
         $this->statistics['time_html'] = \microtime(true) - $time_start;
 
         return $result;
@@ -2058,14 +2374,36 @@ class Xbbcode
      */
     protected function includeTag(string $tagName): void
     {
+        $tagName = \strtolower($tagName);
         if (!isset($this->tags[$tagName])) {
-            $this->tags[$tagName] = 'bbcode';
+            $this->tags[$tagName] = Bbcode::class;
         }
 
         $handler = $this->tags[$tagName];
+        $this->assertTagHandler($handler);
         if (!isset($this->tagObjects[$handler])) {
             $this->tagObjects[$handler] = new $handler();
         }
+    }
+
+    /** @param class-string<TagAbstract>|string $handler */
+    private function assertTagHandler(string $handler): void
+    {
+        if (!\class_exists($handler) || !\is_subclass_of($handler, TagAbstract::class, true)) {
+            throw new \InvalidArgumentException(
+                \sprintf('Класс %s должен наследовать %s.', $handler, TagAbstract::class)
+            );
+        }
+    }
+
+    private function escapeHtml(string $value, int $flags = \ENT_QUOTES): string
+    {
+        return \htmlspecialchars(
+            $value,
+            $flags | \ENT_SUBSTITUTE | \ENT_HTML5,
+            'UTF-8',
+            false
+        );
     }
 
     /**

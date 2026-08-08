@@ -20,9 +20,9 @@
  *                                                                            *
  ******************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\xbbcode\Attributes;
 
 /**
  * Class Nobb
@@ -42,6 +42,6 @@ class Nobb extends TagAbstract
      */
     public function __toString(): string
     {
-        return \htmlspecialchars($this->getTreeText(), \ENT_NOQUOTES);
+        return $this->escapeHtml($this->getTreeText(), \ENT_NOQUOTES);
     }
 }

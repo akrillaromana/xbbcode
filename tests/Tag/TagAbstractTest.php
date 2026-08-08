@@ -1,10 +1,10 @@
 <?php
 
-namespace Xbbcode\Tests\Tag;
+namespace akrillaromana\xbbcode\Tests\Tag;
 
 use PHPUnit\Framework\TestCase;
-use Xbbcode\Attributes;
-use Xbbcode\Tag\TagAbstract;
+use akrillaromana\xbbcode\Attributes;
+use akrillaromana\xbbcode\Tag\TagAbstract;
 
 class TagAbstractTest extends TestCase
 {

@@ -1,8 +1,8 @@
 <?php
 
-namespace Xbbcode\Tests\Tag;
+namespace akrillaromana\xbbcode\Tests\Tag;
 
-use Xbbcode\Xbbcode;
+use akrillaromana\xbbcode\Xbbcode;
 
 class PTest extends \PHPUnit\Framework\TestCase
 {

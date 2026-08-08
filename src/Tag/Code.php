@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /******************************************************************************
  *                                                                            *
  *   Copyright (C) 2006-2007  Dmitriy Skorobogatov  dima@pc.uz                *
@@ -9,41 +11,30 @@
  *   the Free Software Foundation; either version 2 of the License, or        *
  *   (at your option) any later version.                                      *
  *                                                                            *
- *   This program is distributed in the hope that it will be useful,          *
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of           *
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the            *
- *   GNU General Public License for more details.                             *
- *                                                                            *
- *   You should have received a copy of the GNU General Public License        *
- *   along with this program; if not, write to the Free Software              *
- *   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA *
- *                                                                            *
- ******************************************************************************/
+ *****************************************************************************/
 
-namespace Xbbcode\Tag;
+namespace akrillaromana\xbbcode\Tag;
 
-use Xbbcode\Attributes;
+use akrillaromana\geshi\Geshi;
+use akrillaromana\xbbcode\Attributes;
 
 /**
- * Class Code
- * Класс для тегов подсветки синтаксиса и для тегов [code] и [pre].
+ * Обработчик тегов подсветки синтаксиса, а также [code] и [pre].
  */
 class Code extends TagAbstract
 {
     public const BEHAVIOUR = 'pre';
 
-    /**
-     * Альтернативные названия языков и их трансляция в обозначения GeSHi.
-     *
-     * @var array<string, string>
-     */
+    /** @var array<string, string> */
     public array $langSynonym = [
         'algol' => 'algol86',
         'c++' => 'cpp',
         'c#' => 'csharp',
         'f++' => 'fsharp',
-        'html' => 'html4strict',
-        'html4' => 'html4strict',
+        'html' => 'html',
+        'html4' => 'html',
+        'html4strict' => 'html',
+        'html5' => 'html',
         'js' => 'javascript',
         'ocaml' => 'ocaml-brief',
         'oracle' => 'oracle8',
@@ -51,13 +42,12 @@ class Code extends TagAbstract
         'vb.net' => 'vbnet',
     ];
 
-    protected \GeSHi $geshi;
+    protected Geshi $geshi;
 
     public function __construct()
     {
         parent::__construct();
-        $this->geshi = new \GeSHi();
-        $this->geshi->set_header_type(GESHI_HEADER_NONE);
+        $this->geshi = $this->createGeshi();
     }
 
     protected function getAttributes(): Attributes
@@ -65,145 +55,142 @@ class Code extends TagAbstract
         return new Attributes();
     }
 
-    /**
-     * Язык для подсветки.
-     */
     protected function setLanguage(): self
     {
-        switch ($this->getTagName()) {
-            case 'code':
-                $language = $this->attributes['code'];
-                break;
-            case 'pre':
-                $language = $this->attributes['pre'];
-                break;
-            default:
-                $language = $this->getTagName();
-                break;
-        }
+        $language = match ($this->getTagName()) {
+            'code' => (string) ($this->attributes['code'] ?? ''),
+            'pre' => (string) ($this->attributes['pre'] ?? ''),
+            default => $this->getTagName(),
+        };
 
-        if (!$language) {
+        $language = \strtolower(\trim($language));
+        if ($language === '') {
             $language = 'text';
         }
 
-        if (isset($this->langSynonym[$language])) {
-            $language = $this->langSynonym[$language];
-        }
-
-        $this->geshi->set_language($language);
+        $language = $this->langSynonym[$language] ?? $language;
+        $this->geshi->setLanguage($language);
 
         return $this;
     }
 
-    /**
-     * Подсвечиваемый код.
-     */
     protected function setSource(): self
     {
-        $this->geshi->set_source($this->getTreeText());
+        $this->geshi->setSource($this->getTreeText());
 
         return $this;
     }
 
-    /**
-     * Ссылки на документацию.
-     */
     protected function setLinks(): self
     {
         if (isset($this->attributes['links'])) {
-            if ('1' === $this->attributes['links'] || 'true' === $this->attributes['links']) {
-                $this->geshi->enable_keyword_links(true);
-            } else {
-                $this->geshi->enable_keyword_links(false);
-            }
+            $enabled = \in_array(\strtolower((string) $this->attributes['links']), ['1', 'true', 'yes', 'on'], true);
+            $this->geshi->enableKeywordLinks($enabled);
         } else {
-            $this->geshi->enable_keyword_links($this->getKeywordLinks());
+            $this->geshi->enableKeywordLinks($this->getKeywordLinks());
         }
 
         return $this;
     }
 
-    /**
-     * Нумерация строк.
-     */
     protected function setNum(): self
     {
-        if (isset($this->attributes['num'])) {
-            $this->geshi->enable_line_numbers(GESHI_FANCY_LINE_NUMBERS);
-            if ('' !== $this->attributes['num']) {
-                $num = (int) $this->attributes['num'];
-                $this->geshi->start_line_numbers_at($num);
-            }
+        if (!isset($this->attributes['num'])) {
+            return $this;
+        }
+
+        $start = \filter_var(
+            $this->attributes['num'],
+            \FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+        if ($start !== false) {
+            $this->geshi->enableLineNumbers(Geshi::FANCY_LINE_NUMBERS);
+            $this->geshi->startLineNumbersAt((int) $start);
         }
 
         return $this;
     }
 
-    /**
-     * Величина табуляции.
-     */
     protected function setTab(): self
     {
-        if (isset($this->attributes['tab'])) {
-            $this->attributes['tab'] = (int) $this->attributes['tab'];
-            if ($this->attributes['tab']) {
-                $this->geshi->set_tab_width($this->attributes['tab']);
-            }
+        if (!isset($this->attributes['tab'])) {
+            return $this;
+        }
+
+        $tabWidth = \filter_var(
+            $this->attributes['tab'],
+            \FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => 16]]
+        );
+        if ($tabWidth !== false) {
+            $this->geshi->setTabWidth((int) $tabWidth);
         }
 
         return $this;
     }
 
-    /**
-     * Выделение строк.
-     */
     protected function setExtra(): self
     {
-        if (isset($this->attributes['extra'])) {
-            $extra = \explode(',', $this->attributes['extra']);
-            $this->geshi->highlight_lines_extra($extra);
+        if (!isset($this->attributes['extra'])) {
+            return $this;
         }
+
+        $lines = \array_values(\array_filter(
+            \array_map('trim', \explode(',', (string) $this->attributes['extra'])),
+            static fn (string $line): bool => (bool) \preg_match('/^[1-9][0-9]*$/D', $line)
+        ));
+        $this->geshi->highlightLinesExtra($lines);
 
         return $this;
     }
 
-    /**
-     * Получаем заголовок.
-     */
     protected function getHeader(): string
     {
-        $title = $this->attributes['title'] ?? $this->geshi->get_language_name();
+        $title = (string) ($this->attributes['title'] ?? $this->geshi->getLanguageName());
 
-        return '<div class="bb_code_header"><span class="bb_code_lang">'.\htmlspecialchars($title, \ENT_NOQUOTES).'</span></div>';
+        return '<div class="bb_code_header"><span class="bb_code_lang">'.$this->escape($title).'</span></div>';
     }
 
-    /**
-     * Получаем подвал.
-     */
     protected function getFooter(): string
     {
-        if (isset($this->attributes['footer'])) {
-            return '<div class="bb_code_footer">'.\htmlspecialchars($this->attributes['footer'], \ENT_NOQUOTES).'</div>';
+        if (!isset($this->attributes['footer'])) {
+            return '';
         }
 
-        return '';
+        return '<div class="bb_code_footer">'.$this->escape((string) $this->attributes['footer']).'</div>';
     }
 
-    /**
-     * Return html code.
-     */
     public function __toString(): string
     {
-        $this->setLanguage();
-        $this->setSource();
-        $this->setNum();
-        $this->setTab();
-        $this->setExtra();
-        $this->setLinks();
+        // Обработчик объекта переиспользуется парсером, поэтому состояние подсветки
+        // обязательно создаётся заново для каждого отдельного блока кода.
+        $this->geshi = $this->createGeshi();
 
-        $result = $this->geshi->parse_code();
-        $result = \str_replace('&nbsp;', '&#160;', $result);
+        $this->setLanguage()
+            ->setSource()
+            ->setNum()
+            ->setTab()
+            ->setExtra()
+            ->setLinks();
+
+        $result = \str_replace('&nbsp;', '&#160;', $this->geshi->parseCode());
 
         return '<div class="bb_code">'.$this->getHeader().'<code class="bb_code">'.$result.'</code>'.$this->getFooter().'</div>';
+    }
+
+    private function createGeshi(): Geshi
+    {
+        return (new Geshi())->setHeaderType(Geshi::HEADER_NONE);
+    }
+
+    private function escape(string $value): string
+    {
+        return \htmlspecialchars(
+            $value,
+            \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5,
+            'UTF-8',
+            false
+        );
     }
 }

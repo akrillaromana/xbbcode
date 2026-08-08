@@ -1,35 +1,67 @@
 {
-    "name": "gemorroj/xbbcode",
+    "name": "akrillaromana/xbbcode",
     "type": "library",
-    "description": "BBCode parser",
-    "keywords": ["xbbcode","bbcode"],
+    "description": "BBCode-парсер для PHP 8.2+ с безопасной подсветкой синтаксиса",
+    "keywords": [
+        "xbbcode",
+        "bbcode",
+        "parser",
+        "php"
+    ],
+    "homepage": "https://github.com/akrillaromana/xbbcode",
     "license": "GPL-2.0-or-later",
     "require": {
         "php": ">=8.2",
-        "geshi/geshi": "^v1.0.9.1"
+        "akrillaromana/geshi": "^1.1"
     },
     "require-dev": {
-        "phpunit/phpunit": "^11.5||^12.5||^13",
-        "friendsofphp/php-cs-fixer": "^3.94"
+        "phpunit/phpunit": "^10.5 || ^11.5 || ^12.5"
+    },
+    "conflict": {
+        "gemorroj/xbbcode": "*"
     },
     "authors": [
         {
             "name": "Dmitriy Skorobogatov",
-            "role": "Owner"
+            "role": "Первоначальный автор"
         },
         {
             "name": "Gemorroj",
-            "role": "Developer"
+            "role": "Разработчик исходной версии"
+        },
+        {
+            "name": "akrillaromana",
+            "role": "Сопровождение исправленной версии"
         }
     ],
     "autoload": {
         "psr-4": {
-            "Xbbcode\\": "src/"
+            "akrillaromana\\xbbcode\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Xbbcode\\Tests\\": "tests/"
+            "akrillaromana\\xbbcode\\Tests\\": "tests/"
         }
+    },
+    "scripts": {
+        "test:smoke": "@php tests/run.php",
+        "test:unit": "@php vendor/bin/phpunit --configuration phpunit.xml.dist",
+        "test": [
+            "@test:smoke",
+            "@test:legacy",
+            "@test:stress",
+            "@test:unit"
+        ],
+        "lint": "@php tests/lint.php",
+        "test:legacy": "@php tests/run-legacy-suite.php",
+        "test:stress": "@php -d memory_limit=512M tests/stress.php"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "support": {
+        "issues": "https://github.com/akrillaromana/xbbcode/issues",
+        "source": "https://github.com/akrillaromana/xbbcode"
     }
 }

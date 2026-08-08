@@ -1,25 +1,23 @@
 <?php
 
-namespace Xbbcode\Tests\Tag;
+declare(strict_types=1);
 
-use Xbbcode\Xbbcode;
+namespace akrillaromana\xbbcode\Tests\Tag;
 
-class RutubeTest extends \PHPUnit\Framework\TestCase
+use akrillaromana\xbbcode\Xbbcode;
+use PHPUnit\Framework\TestCase;
+
+final class RutubeTest extends TestCase
 {
+    private const EXPECTED = 'test <iframe class="bb" frameborder="0" allowfullscreen="allowfullscreen" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" width="560" height="315" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" src="https://rutube.ru/play/embed/e21f509b303c3672897cfcf85098ae80"></iframe>.';
+
     public function testTag(): void
     {
-        $text = 'test [rutube]https://rutube.ru/video/e21f509b303c3672897cfcf85098ae80[/rutube].';
-        $result = 'test <iframe class="bb" frameborder="0" allowfullscreen="allowfullscreen" width="560" height="315" allow="autoplay; encrypted-media; fullscreen; picture-in-picture;" src="//rutube.ru/play/embed/e21f509b303c3672897cfcf85098ae80"></iframe>.';
-
         $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        $xbbcode->parse('test [rutube]https://rutube.ru/video/e21f509b303c3672897cfcf85098ae80[/rutube].');
+        self::assertSame(self::EXPECTED, $xbbcode->getHtml());
 
-        $text = 'test [rutube]https://rutube.ru/video/e21f509b303c3672897cfcf85098ae80/?r=wd[/rutube].';
-        $result = 'test <iframe class="bb" frameborder="0" allowfullscreen="allowfullscreen" width="560" height="315" allow="autoplay; encrypted-media; fullscreen; picture-in-picture;" src="//rutube.ru/play/embed/e21f509b303c3672897cfcf85098ae80"></iframe>.';
-
-        $xbbcode = new Xbbcode();
-        $xbbcode->parse($text);
-        self::assertEquals($result, $xbbcode->getHtml());
+        $xbbcode->parse('test [rutube]https://rutube.ru/video/e21f509b303c3672897cfcf85098ae80/?r=wd[/rutube].');
+        self::assertSame(self::EXPECTED, $xbbcode->getHtml());
     }
 }
